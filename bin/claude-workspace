@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # Opens claude-monitor above the Backlog.md board on the screen of the frontmost Ghostty window.
+# The board folder is the current one, or the folder given as argument.
 # Default: splits the current terminal, board below, and runs the monitor in it.
 # -w / --window: two new separate windows.
 # The monitor keeps a fixed height; the board takes the rest of the usable height.
@@ -12,7 +13,7 @@ usage() {
 }
 
 MODE=split
-BOARD_DIR=/Users/carlos/Projects/aurora/aurora-catalyst
+BOARD_DIR=$PWD
 for arg in "$@"; do
     case $arg in
         -w | --window) MODE=window ;;
@@ -21,6 +22,13 @@ for arg in "$@"; do
         *) BOARD_DIR=$arg ;;
     esac
 done
+
+[[ -d $BOARD_DIR ]] || { echo "claude-workspace: no such folder: $BOARD_DIR" >&2; exit 1; }
+BOARD_DIR=$(cd "$BOARD_DIR" && pwd)
+if [[ ! -d $BOARD_DIR/backlog && ! -d $BOARD_DIR/.backlog ]]; then
+    echo "claude-workspace: no Backlog.md board in $BOARD_DIR" >&2
+    exit 1
+fi
 
 # Height of the monitor window, title bar included. 228 pt fits 6 sessions plus the table chrome
 # with the current Ghostty font; measure again if the font changes.
@@ -137,5 +145,7 @@ end openWindow
 APPLESCRIPT
 
 if [[ $MODE == split ]]; then
+    # The monitor shows the daemon of the folder it runs in: the board's.
+    cd "$BOARD_DIR"
     exec claude-monitor
 fi
