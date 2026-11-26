@@ -3,6 +3,13 @@
  * `dev.aurora.backlog-dispatch.<slug>` that catalyst's `pnpm backlog:daemon install` creates.
  * The pure part classifies a snapshot; `readDaemon` gathers that snapshot from the machine.
  */
+import { execFile } from 'node:child_process';
+import { open, readdir, readFile, stat } from 'node:fs/promises';
+import { homedir } from 'node:os';
+import { promisify } from 'node:util';
+import { readProcesses } from './sessions.js';
+
+const run = promisify(execFile);
 
 export const LABEL_PREFIX = 'dev.aurora.backlog-dispatch.';
 
@@ -89,4 +96,102 @@ const COLORS: Record<DaemonState['kind'], string> = {
 
 export function daemonColor(state: DaemonState): string {
     return COLORS[state.kind];
+}
+
+export interface DaemonInfo {
+    project: string;
+    state: DaemonState;
+}
+
+// Enough for the last line of the reconciler log.
+const LOG_TAIL_BYTES = 4096;
+
+async function mainCheckout(cwd: string): Promise<string> {
+    try {
+        const { stdout } = await run('git', ['-C', cwd, 'rev-parse', '--path-format=absolute', '--git-common-dir']);
+        const common = stdout.trim();
+        return common.endsWith('/.git') ? common.slice(0, -'/.git'.length) : cwd;
+    } catch {
+        return cwd;
+    }
+}
+
+/** Label of the installed dispatcher agent whose working directory is `checkout`. */
+async function findAgent(checkout: string): Promise<string | undefined> {
+    const dir = `${homedir()}/Library/LaunchAgents`;
+    const files = await readdir(dir).catch(() => [] as string[]);
+    for (const file of files.filter((f) => f.startsWith(LABEL_PREFIX) && f.endsWith('.plist'))) {
+        try {
+            const { stdout } = await run('plutil', ['-convert', 'json', '-o', '-', `${dir}/${file}`]);
+            const plist = JSON.parse(stdout) as { Label?: string; WorkingDirectory?: string };
+            if (plist.WorkingDirectory === checkout && plist.Label) return plist.Label;
+        } catch {
+            // An unreadable plist is not this project's agent.
+        }
+    }
+    return undefined;
+}
+
+async function lastLine(path: string): Promise<string | undefined> {
+    try {
+        const file = await open(path, 'r');
+        try {
+            const { size } = await file.stat();
+            const length = Math.min(size, LOG_TAIL_BYTES);
+            const buffer = Buffer.alloc(length);
+            await file.read(buffer, 0, length, size - length);
+            return buffer.toString('utf8').split('\n').filter((l) => l.trim()).at(-1);
+        } finally {
+            await file.close();
+        }
+    } catch {
+        return undefined;
+    }
+}
+
+function isAlive(pid: number): boolean {
+    try {
+        process.kill(pid, 0);
+        return true;
+    } catch (error) {
+        // EPERM: the process exists but belongs to another user.
+        return (error as NodeJS.ErrnoException).code === 'EPERM';
+    }
+}
+
+export async function readDaemon(cwd: string): Promise<DaemonInfo> {
+    const checkout = await mainCheckout(cwd);
+    const label = await findAgent(checkout);
+    if (!label) return { project: slugFor(checkout), state: { kind: 'not-installed' } };
+    const project = label.slice(LABEL_PREFIX.length);
+
+    const launchctl = await run('launchctl', ['print', `gui/${process.getuid!()}/${label}`]).then(
+        ({ stdout }) => ({ loaded: true, ...parseLaunchctl(stdout) }),
+        () => ({ loaded: false, lastExitCode: 0, runIntervalSec: undefined }),
+    );
+    const dispatchDir = `${checkout}/.backlog/.dispatch`;
+    const logPath = `${dispatchDir}/reconciler.log`;
+    const [line, logStat, slotsJson, processes] = await Promise.all([
+        lastLine(logPath),
+        stat(logPath).catch(() => undefined),
+        readFile(`${dispatchDir}/slots.json`, 'utf8').catch(() => undefined),
+        readProcesses(),
+    ]);
+    const slots = parseSlots(slotsJson, isAlive);
+    const reconcilerAlive = [...processes.values()].some(
+        (p) => p.command.includes('scripts/backlog/dispatch.ts') && p.command.includes(`${checkout}/`),
+    );
+
+    return {
+        project,
+        state: classifyDaemon({
+            installed: true,
+            ...launchctl,
+            lastLogLine: line,
+            logAgeSec: logStat ? (Date.now() - logStat.mtimeMs) / 1000 : undefined,
+            busySlots: slots.busy,
+            totalSlots: slots.total,
+            reconcilerAlive,
+        }),
+    };
 }

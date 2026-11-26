@@ -90,7 +90,7 @@ async function readTail(path: string): Promise<string | undefined> {
     }
 }
 
-interface Process {
+export interface Process {
     ppid: number;
     tty: string | undefined;
     command: string;
@@ -122,7 +122,7 @@ export function focusTty(entry: Pick<AgentEntry, 'kind' | 'pid'>, table: Readonl
     return undefined;
 }
 
-async function readProcesses(): Promise<Map<number, Process>> {
+export async function readProcesses(): Promise<Map<number, Process>> {
     const { stdout } = await run('ps', ['-A', '-ww', '-o', 'pid=,ppid=,tty=,command=']).catch(() => ({ stdout: '' }));
     return parseProcesses(stdout);
 }
