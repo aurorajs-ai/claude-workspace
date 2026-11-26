@@ -27,6 +27,10 @@ describe('slugFor', () => {
         expect(slugFor('/x/Aurora Catalyst')).toBe('aurora-catalyst');
         expect(slugFor('/x/catalyst')).toBe('catalyst');
     });
+
+    it('names the root folder instead of throwing', () => {
+        expect(slugFor('/')).toBe('root');
+    });
 });
 
 describe('parseLaunchctl', () => {
@@ -78,6 +82,12 @@ describe('classifyDaemon', () => {
 
     it('does not treat a blocked task as a daemon failure', () => {
         expect(classifyDaemon(snap({ lastLogLine: 'dispatch.ts: pass 1 complete — outcome=blocked (T-1: x)' })).kind).toBe('idle');
+    });
+
+    it('does not fail when a concurrent trigger logs after the completed pass', () => {
+        const line = 'dispatch.ts: another reconciler pass is already running (pid 42); exiting.';
+        expect(classifyDaemon(snap({ lastLogLine: line })).kind).toBe('idle');
+        expect(classifyDaemon(snap({ lastLogLine: 'dispatch.ts: draining — re-running one pass for the next Queued task.' })).kind).toBe('idle');
     });
 
     it('is working while a slot has a live worker, even with an old log', () => {

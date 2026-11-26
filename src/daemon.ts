@@ -38,10 +38,11 @@ export interface DaemonSnapshot {
 
 /** Same rule as catalyst's `agentLabelFor`: lowercase basename, anything else becomes a dash. */
 export function slugFor(folder: string): string {
-    return folder
+    return (folder
         .split('/')
         .filter(Boolean)
-        .at(-1)!
+        // The root folder has no name of its own.
+        .at(-1) ?? 'root')
         .toLowerCase()
         .replace(/[^a-z0-9-]/g, '-');
 }
@@ -63,8 +64,13 @@ export function parseSlots(json: string | undefined, isAlive: (pid: number) => b
     }
 }
 
-export function isPassComplete(line: string): boolean {
-    return /^dispatch\.ts: pass \d+ complete — outcome=/.test(line);
+/**
+ * A line a healthy reconciler can leave last: a completed pass, or a trigger that found another pass
+ * running (catalyst logs `pass N complete` before it releases the single-flight lock, so a concurrent
+ * trigger can log after it) or a drain announcement.
+ */
+export function isHealthyLastLine(line: string): boolean {
+    return /^dispatch\.ts: (pass \d+ complete — outcome=|another reconciler pass is already running|draining — )/.test(line);
 }
 
 export function classifyDaemon(s: DaemonSnapshot): DaemonState {
@@ -72,7 +78,7 @@ export function classifyDaemon(s: DaemonSnapshot): DaemonState {
     if (!s.loaded) return { kind: 'unloaded' };
     if (s.lastExitCode !== 0) return { kind: 'failing' };
     // A blocked or waiting outcome is a task state; only a pass that did not complete is a failure.
-    if (s.lastLogLine !== undefined && !isPassComplete(s.lastLogLine) && !s.reconcilerAlive) return { kind: 'failing' };
+    if (s.lastLogLine !== undefined && !isHealthyLastLine(s.lastLogLine) && !s.reconcilerAlive) return { kind: 'failing' };
     if (s.busySlots > 0) return { kind: 'working', busy: s.busySlots, total: s.totalSlots };
     const staleAfter = 2 * (s.runIntervalSec ?? DEFAULT_RUN_INTERVAL_SEC);
     if (s.logAgeSec !== undefined && s.logAgeSec > staleAfter && !s.reconcilerAlive) return { kind: 'stale' };

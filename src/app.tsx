@@ -1,6 +1,7 @@
 import { Box, Text, useApp, useInput, useWindowSize } from 'ink';
 import { useEffect, useRef, useState } from 'react';
-import { daemonColor, daemonLabel, readDaemon, slugFor, type DaemonInfo } from './daemon.js';
+import { readDaemon, slugFor, type DaemonInfo } from './daemon.js';
+import { Footer } from './footer.js';
 import { focusTerminal } from './ghostty.js';
 import { fitColumns, scrollOffset, type ColumnSize } from './layout.js';
 import { notify } from './notify.js';
@@ -151,24 +152,7 @@ export function App() {
                 })}
             </Box>
             {message && <Text color="red">{message}</Text>}
-            {/* One row: the help truncates first, the daemon status on the right stays whole. */}
-            <Box>
-                <Box flexGrow={1} flexShrink={1}>
-                    <Text dimColor wrap="truncate">
-                        {range}↑/↓ select · enter focus · p punish · q quit
-                    </Text>
-                </Box>
-                {daemon && (
-                    <Box flexShrink={0} marginLeft={2}>
-                        <Text>
-                            <Text dimColor>Project: </Text>
-                            {daemon.project}
-                            <Text dimColor>{'  '}Daemon: </Text>
-                            <Text color={daemonColor(daemon.state)}>●</Text> {daemonLabel(daemon.state)}
-                        </Text>
-                    </Box>
-                )}
-            </Box>
+            <Footer help={`${range}↑/↓ select · enter focus · p punish · q quit`} daemon={daemon} />
         </Box>
     );
 }
