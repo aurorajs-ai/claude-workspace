@@ -1,6 +1,6 @@
 import { Box, Text, useApp, useInput, useWindowSize } from 'ink';
 import { useEffect, useRef, useState } from 'react';
-import { readDaemon, slugFor, type DaemonInfo } from './daemon.js';
+import { mainCheckout, readDaemon, slugFor, type DaemonInfo } from './daemon.js';
 import { Footer } from './footer.js';
 import { focusTerminal } from './ghostty.js';
 import { fitColumns, scrollOffset, type ColumnSize } from './layout.js';
@@ -51,9 +51,11 @@ export function App() {
 
     useEffect(() => {
         let active = true;
+        // Each monitor shows only the sessions of the project it runs in.
+        const project = mainCheckout(process.cwd());
         const refresh = async () => {
             try {
-                const current = await readSessions();
+                const current = await readSessions(await project);
                 if (!active) return;
                 for (const s of transitions(lastStatus.current, current)) {
                     notify(`Claude Code · ${s.name}`, s.status === 'waiting' ? `Waiting: ${s.waitingFor ?? 'input'}` : 'Finished');

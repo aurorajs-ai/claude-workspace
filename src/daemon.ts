@@ -112,7 +112,8 @@ export interface DaemonInfo {
 // Enough for the last line of the reconciler log.
 const LOG_TAIL_BYTES = 4096;
 
-async function mainCheckout(cwd: string): Promise<string> {
+/** Main checkout of the repository holding `cwd`, so a worktree maps to its repo; `cwd` outside git. */
+export async function mainCheckout(cwd: string): Promise<string> {
     try {
         const { stdout } = await run('git', ['-C', cwd, 'rev-parse', '--path-format=absolute', '--git-common-dir']);
         const common = stdout.trim();

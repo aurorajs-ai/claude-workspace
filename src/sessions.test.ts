@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+    belongsTo,
     focusTty,
     lastCwd,
     locationLabel,
@@ -58,6 +59,26 @@ describe('lastCwd', () => {
 
     it('ignores a truncated first line and returns undefined without cwd', () => {
         expect(lastCwd('d":"/cut"}\n{"type":"x"}')).toBeUndefined();
+    });
+});
+
+describe('belongsTo', () => {
+    it('keeps sessions launched in the project or one of its subfolders', () => {
+        expect(belongsTo(session({}), repo)).toBe(true);
+        expect(belongsTo(session({ launchDir: `${repo}/backend`, dir: `${repo}/backend` }), repo)).toBe(true);
+    });
+
+    it('keeps sessions launched elsewhere that now work inside the project', () => {
+        expect(belongsTo(session({ launchDir: '/Users/me', dir: `${repo}/.claude/worktrees/T-1` }), repo)).toBe(true);
+    });
+
+    it('drops sessions of other projects, including a sibling with the same prefix', () => {
+        expect(belongsTo(session({ launchDir: '/Users/me/Projects/other', dir: '/Users/me/Projects/other' }), repo)).toBe(false);
+        expect(belongsTo(session({ launchDir: `${repo}-docs`, dir: `${repo}-docs` }), repo)).toBe(false);
+    });
+
+    it('keeps every session when the project is the root folder', () => {
+        expect(belongsTo(session({ launchDir: '/tmp', dir: '/tmp' }), '/')).toBe(true);
     });
 });
 

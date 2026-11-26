@@ -61,6 +61,15 @@ export function locationLabel(launchDir: string, dir: string): string {
     return dir.split('/').at(-1)!;
 }
 
+function isInside(dir: string, project: string): boolean {
+    return project === '/' || dir === project || dir.startsWith(`${project}/`);
+}
+
+/** A session belongs to a project when it started there or works there now (a worktree lives inside it). */
+export function belongsTo(session: Pick<Session, 'launchDir' | 'dir'>, project: string): boolean {
+    return isInside(session.launchDir, project) || isInside(session.dir, project);
+}
+
 export function sortSessions(sessions: Session[]): Session[] {
     return [...sessions].sort((a, b) => RANK[a.status] - RANK[b.status] || a.name.localeCompare(b.name));
 }
@@ -127,7 +136,8 @@ export async function readProcesses(): Promise<Map<number, Process>> {
     return parseProcesses(stdout);
 }
 
-export async function readSessions(): Promise<Session[]> {
+/** Live sessions of `project`: the ones that started in it or work in it now. */
+export async function readSessions(project: string): Promise<Session[]> {
     const { stdout } = await run('claude', ['agents', '--json']);
     // Only live sessions report a status; finished background jobs do not.
     const entries = (JSON.parse(stdout) as AgentEntry[]).filter((e) => e.status);
@@ -147,5 +157,5 @@ export async function readSessions(): Promise<Session[]> {
             };
         }),
     );
-    return sortSessions(sessions);
+    return sortSessions(sessions.filter((s) => belongsTo(s, project)));
 }
