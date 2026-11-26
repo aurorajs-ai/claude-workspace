@@ -7,7 +7,8 @@ import { daemonColor, daemonLabel, type DaemonInfo } from './daemon.js';
  */
 export function Footer({ help, daemon }: { help: string; daemon: DaemonInfo | undefined }) {
     return (
-        <Box>
+        // One column of padding on each side lines the text up with the inside of the table's borders.
+        <Box paddingX={1}>
             {/* A huge shrink factor makes Yoga take the missing width from the help before the status. */}
             <Box flexGrow={1} flexShrink={1_000_000}>
                 <Text dimColor wrap="truncate">
