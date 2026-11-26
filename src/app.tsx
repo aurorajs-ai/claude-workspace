@@ -1,5 +1,6 @@
 import { Box, Text, useApp, useInput, useWindowSize } from 'ink';
 import { useEffect, useRef, useState } from 'react';
+import { daemonColor, daemonLabel, readDaemon, slugFor, type DaemonInfo } from './daemon.js';
 import { focusTerminal } from './ghostty.js';
 import { fitColumns, scrollOffset, type ColumnSize } from './layout.js';
 import { notify } from './notify.js';
@@ -9,6 +10,8 @@ import { locationLabel, readSessions, transitions, type Session, type Status } f
 const SPINNER = ['·', '✢', '✳', '✶', '✻', '✽', '✻', '✶', '✳', '✢'];
 const SPINNER_MS = 150;
 const REFRESH_MS = 1500;
+// launchctl and plutil are slower than `claude agents`, and the daemon state changes in minutes.
+const DAEMON_REFRESH_MS = 5000;
 
 const MARKER_WIDTH = 5;
 const BORDER_WIDTH = 2;
@@ -33,6 +36,7 @@ export function App() {
     const [selectedId, setSelectedId] = useState<string>();
     const [frame, setFrame] = useState(0);
     const [message, setMessage] = useState<string>();
+    const [daemon, setDaemon] = useState<DaemonInfo>();
     const lastStatus = useRef(new Map<string, Status>());
     const offset = useRef(0);
     const { columns, rows } = useWindowSize();
@@ -61,6 +65,26 @@ export function App() {
         };
         refresh();
         const timer = setInterval(refresh, REFRESH_MS);
+        return () => {
+            active = false;
+            clearInterval(timer);
+        };
+    }, []);
+
+    useEffect(() => {
+        let active = true;
+        const refresh = async () => {
+            try {
+                const info = await readDaemon(process.cwd());
+                if (active) setDaemon(info);
+            } catch (error) {
+                if (!active) return;
+                setDaemon({ project: slugFor(process.cwd()), state: { kind: 'failing' } });
+                setMessage(`Cannot read daemon: ${(error as Error).message}`);
+            }
+        };
+        refresh();
+        const timer = setInterval(refresh, DAEMON_REFRESH_MS);
         return () => {
             active = false;
             clearInterval(timer);
@@ -127,7 +151,24 @@ export function App() {
                 })}
             </Box>
             {message && <Text color="red">{message}</Text>}
-            <Text dimColor wrap="truncate">{range}↑/↓ select · enter focus · p punish · q quit</Text>
+            {/* One row: the help truncates first, the daemon status on the right stays whole. */}
+            <Box>
+                <Box flexGrow={1} flexShrink={1}>
+                    <Text dimColor wrap="truncate">
+                        {range}↑/↓ select · enter focus · p punish · q quit
+                    </Text>
+                </Box>
+                {daemon && (
+                    <Box flexShrink={0} marginLeft={2}>
+                        <Text>
+                            <Text dimColor>Project: </Text>
+                            {daemon.project}
+                            <Text dimColor>{'  '}Daemon: </Text>
+                            <Text color={daemonColor(daemon.state)}>●</Text> {daemonLabel(daemon.state)}
+                        </Text>
+                    </Box>
+                )}
+            </Box>
         </Box>
     );
 }
