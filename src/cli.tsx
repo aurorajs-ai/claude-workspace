@@ -8,5 +8,8 @@ process.env.NODE_ENV ??= 'production';
 const { createElement } = await import('react');
 const { render } = await import('ink');
 const { App } = await import('./app.js');
+const { titleSequence } = await import('./title.js');
+
+process.stdout.write(titleSequence(process.cwd()));
 
 render(createElement(App), { alternateScreen: true });
