@@ -75,7 +75,6 @@ The app opens in the alternate screen, like `vim` or `less`, and fills the whole
 | --- | --- |
 | `↑` / `↓` or `k` / `j` | Select a session |
 | `Enter` | Focus the Ghostty tab of the selected session |
-| `p` | Punish: crack a whip |
 | `q` | Quit |
 
 ### Columns
