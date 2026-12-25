@@ -157,3 +157,7 @@ pnpm build   # compile to dist/
 | `src/notify.ts` | macOS notifications |
 | `src/app.tsx`, `src/cli.tsx` | The Ink interface |
 | `bin/claude-workspace` | Window launcher |
+
+## License
+
+[Apache License 2.0](LICENSE)
