@@ -25,7 +25,11 @@ done
 
 [[ -d $BOARD_DIR ]] || { echo "claude-workspace: no such folder: $BOARD_DIR" >&2; exit 1; }
 BOARD_DIR=$(cd "$BOARD_DIR" && pwd)
-if [[ ! -d $BOARD_DIR/backlog && ! -d $BOARD_DIR/.backlog ]]; then
+BOARD_COMMAND="backlog board"
+if [[ -f $BOARD_DIR/.guild/profile.yaml ]]; then
+    # Aurora Guild opens the tasks of the main branch, from any branch, with its own version of Backlog.md.
+    BOARD_COMMAND="npx --no guild board"
+elif [[ ! -d $BOARD_DIR/backlog && ! -d $BOARD_DIR/.backlog ]]; then
     echo "claude-workspace: no Backlog.md board in $BOARD_DIR" >&2
     exit 1
 fi
@@ -40,7 +44,7 @@ if [[ $MODE == split ]]; then
     TTY_PATH=$(tty) || { echo "claude-workspace: split mode runs inside a terminal; use --window" >&2; exit 1; }
 fi
 
-osascript - "$MODE" "$MONITOR_HEIGHT" "$BOARD_DIR" "$TTY_PATH" >/dev/null <<'APPLESCRIPT'
+osascript - "$MODE" "$MONITOR_HEIGHT" "$BOARD_DIR" "$TTY_PATH" "$BOARD_COMMAND" >/dev/null <<'APPLESCRIPT'
 use framework "AppKit"
 use scripting additions
 
@@ -52,6 +56,7 @@ on run argv
     set monitorHeight to (item 2 of argv) as integer
     set boardDir to item 3 of argv
     set ttyPath to item 4 of argv
+    set boardCommand to item 5 of argv
 
     -- Cocoa measures y from the bottom of the first screen (the one with the menu bar);
     -- System Events measures it from the top of that same screen.
@@ -99,10 +104,10 @@ on run argv
         -- so the board starts where the monitor really ended, not where it was asked to go.
         set {win, monitorY, realHeight} to my openWindow("claude-monitor", boardDir, {x, top, w, monitorHeight})
         set boardTop to monitorY + realHeight
-        my openWindow("backlog board", boardDir, {x, boardTop, w, top + h - boardTop})
+        my openWindow(boardCommand, boardDir, {x, boardTop, w, top + h - boardTop})
     else
         tell application "Ghostty"
-            split monitorPane direction down with configuration (my shellConfig("backlog board", boardDir))
+            split monitorPane direction down with configuration (my shellConfig(boardCommand, boardDir))
         end tell
         delay 0.5
         -- The window of this command is the frontmost one now, so that is the one to fill the screen.

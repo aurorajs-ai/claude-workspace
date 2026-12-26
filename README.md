@@ -26,7 +26,7 @@ The monitor shows which session works, which one waits for you, and where each o
 - Node.js 22 or later, and pnpm.
 - Claude Code with the `claude agents --json` command.
 - Ghostty, for the focus action and for `claude-workspace`. The rest of the monitor works in any terminal.
-- `claude-workspace` only: Backlog.md (`backlog` on the `PATH`), and Accessibility permission for Ghostty in System Settings → Privacy & Security → Accessibility.
+- `claude-workspace` only: Backlog.md (`backlog` on the `PATH`; a project with Aurora Guild has its own), and Accessibility permission for Ghostty in System Settings → Privacy & Security → Accessibility.
 
 ## Installation
 
@@ -116,6 +116,8 @@ claude-workspace [-w|--window] [board-folder]
 ```
 
 It opens the monitor at the top, with a fixed height, and `backlog board` below it, in the rest of the usable height. Both go on the screen of the frontmost Ghostty window, and both run in the board folder, so the monitor shows that project's daemon. If the folder has no `backlog/` or `.backlog/` directory, the command stops with an error and opens nothing.
+
+In a project with [Aurora Guild](https://github.com/aurorajs-ai/guild) (`.guild/profile.yaml`) it runs `npx --no guild board` instead, which shows the tasks of the main branch from any branch and shares what you edit. The packages of the project must be installed.
 
 | Option | Default | Meaning |
 | --- | --- | --- |
