@@ -112,7 +112,7 @@ When a session changes to `waiting` or to `idle`, macOS shows a notification wit
 ## claude-workspace
 
 ```bash
-claude-workspace [-w|--window] [board-folder]
+claude-workspace [-w|--window] [--web] [board-folder]
 ```
 
 It opens the monitor at the top, with a fixed height, and `backlog board` below it, in the rest of the usable height. Both go on the screen of the frontmost Ghostty window, and both run in the board folder, so the monitor shows that project's daemon. If the folder has no `backlog/` or `.backlog/` directory, the command stops with an error and opens nothing.
@@ -123,6 +123,7 @@ In a project with [Aurora Guild](https://github.com/aurorajs-ai/guild) (`.guild/
 | --- | --- | --- |
 | (none) | | Splits the terminal where you run it: the monitor runs in it, the board opens below. The window fills the usable screen. Quitting the monitor closes its pane |
 | `-w`, `--window` | | Two new separate windows, stacked. Works outside a terminal too, for example from a launcher |
+| `--web` | | Opens the board in the browser: `backlog browser`, or `npx --no guild board --web` in a project with Aurora Guild. Its server runs in the place of the board; `Ctrl+C` there stops it. With another board open, it asks for permission to use the next port |
 | `board-folder` | the current folder | Project whose Backlog.md board opens |
 | `MONITOR_HEIGHT` | `228` | Height of the monitor in points, as a window with its title bar |
 
