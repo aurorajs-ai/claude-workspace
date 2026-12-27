@@ -3,20 +3,23 @@
 # The board folder is the current one, or the folder given as argument.
 # Default: splits the current terminal, board below, and runs the monitor in it.
 # -w / --window: two new separate windows.
+# --web: the board opens in the browser, and its server runs in the place of the board.
 # The monitor keeps a fixed height; the board takes the rest of the usable height.
 # Needs Accessibility permission for Ghostty (System Events moves the windows).
 set -euo pipefail
 
 usage() {
-    echo "usage: claude-workspace [-w|--window] [board-folder]" >&2
+    echo "usage: claude-workspace [-w|--window] [--web] [board-folder]" >&2
     exit 1
 }
 
 MODE=split
+WEB=false
 BOARD_DIR=$PWD
 for arg in "$@"; do
     case $arg in
         -w | --window) MODE=window ;;
+        --web) WEB=true ;;
         -h | --help) usage ;;
         -*) echo "claude-workspace: unknown option $arg" >&2; usage ;;
         *) BOARD_DIR=$arg ;;
@@ -26,9 +29,11 @@ done
 [[ -d $BOARD_DIR ]] || { echo "claude-workspace: no such folder: $BOARD_DIR" >&2; exit 1; }
 BOARD_DIR=$(cd "$BOARD_DIR" && pwd)
 BOARD_COMMAND="backlog board"
+if $WEB; then BOARD_COMMAND="backlog browser"; fi
 if [[ -f $BOARD_DIR/.guild/profile.yaml ]]; then
     # Aurora Guild opens the tasks of the main branch, from any branch, with its own version of Backlog.md.
     BOARD_COMMAND="npx --no guild board"
+    if $WEB; then BOARD_COMMAND+=" --web"; fi
 elif [[ ! -d $BOARD_DIR/backlog && ! -d $BOARD_DIR/.backlog ]]; then
     echo "claude-workspace: no Backlog.md board in $BOARD_DIR" >&2
     exit 1
